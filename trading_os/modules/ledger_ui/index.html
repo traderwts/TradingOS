@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交易账本</title>
+<style>
+
+  :root { color-scheme: dark; --bg:#000000; --surface:#0c0c0c; --fg:#f5f5f5; --muted:#8a8a8a; --line:#2a2a2a; --paper:#111111; --ink:#f5f5f5; --up:#3dd68c; --down:#ff5c5c; --card:#0a0a0a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif; }
+  header { position:sticky; top:0; z-index:2; display:flex; gap:8px; align-items:center; height:56px; padding:0 20px; background:#000; border-bottom:1px solid var(--line); }
+  header b { font-size:14px; letter-spacing:.12em; margin-right:12px; cursor:pointer; font-weight:700; text-transform:uppercase; }
+  nav button, button, .btn { background:transparent; color:var(--muted); border:1px solid transparent; border-radius:0; height:36px; padding:0 12px; font:inherit; cursor:pointer; letter-spacing:.04em; transition:border-color .16s ease, background .16s ease, color .16s ease, box-shadow .16s ease; }
+  nav button:hover { color:var(--fg); border-color:#f5f5f5; background:rgba(255,255,255,.04); }
+  nav button.on { background:#161616; color:var(--fg); border:1px solid var(--line); }
+  nav button.on:hover { border-color:#f5f5f5; }
+  .btn.solid, .primary { background:#f5f5f5; color:#000; font-weight:700; border:1px solid #f5f5f5; }
+  .btn.line { background:transparent; box-shadow:inset 0 0 0 1px var(--line); color:var(--fg); }
+  .btn.up { background:var(--up); color:#04140c; font-weight:700; }
+  .btn.down { background:var(--down); color:#1a0606; font-weight:700; }
+  .btn:hover, button.btn:hover { border-color:#f5f5f5; }
+  .btn.line:hover { box-shadow:inset 0 0 0 1px #f5f5f5; }
+  main { max-width:1100px; margin:0 auto; padding:28px 24px 96px; }
+  h1 { font-size:40px; margin:8px 0; letter-spacing:-.03em; font-weight:700; }
+  h2 { font-size:12px; margin:0 0 12px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .muted { color:var(--muted); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:0; padding:16px; transition:border-color .16s ease, box-shadow .16s ease; }
+  .card:hover { border-color:#f5f5f5; box-shadow:0 0 0 1px rgba(245,245,245,.2); }
+  .paper { background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:0; padding:22px; }
+  .grid2 { display:grid; gap:24px; }
+  @media (min-width:860px) { .grid2 { grid-template-columns:1fr 1fr; } }
+  label { display:block; font-size:11px; color:var(--muted); margin:12px 0 6px; letter-spacing:.1em; text-transform:uppercase; }
+  input, select, textarea { width:100%; background:#111; color:var(--fg); border:1px solid var(--line); border-radius:0; padding:12px; font:inherit; }
+  .paper input, .paper textarea, .paper select { background:#0a0a0a; color:var(--ink); }
+  textarea { min-height:90px; resize:vertical; }
+  .list { border-top:1px solid var(--line); }
+  .list a, .list .item {
+    display:flex; justify-content:space-between; gap:12px; align-items:center;
+    margin:4px 0; padding:12px 14px;
+    border:1px solid transparent; border-bottom-color:transparent;
+    color:inherit; text-decoration:none; background:transparent;
+    transition:border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease;
+  }
+  .list a:hover, .list .item:hover {
+    border-color:#f5f5f5;
+    background:rgba(255,255,255,.03);
+    box-shadow:0 0 0 1px rgba(245,245,245,.15);
+    transform:translateY(-1px);
+  }
+  .list a:focus-visible, .list .item:focus-visible {
+    outline:none; border-color:#f5f5f5; box-shadow:0 0 0 1px #f5f5f5;
+  }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px; }
+  @media (min-width:700px) { .stats { grid-template-columns:1fr 1fr 1fr; } }
+  .stats div { border-top:1px solid var(--line); padding-top:8px; }
+  .stats b { display:block; font-size:20px; margin-top:4px; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  .tag {
+    display:inline-block; padding:2px 8px; margin:0 2px; font-size:11px; letter-spacing:.06em;
+    border:1px solid var(--line); color:var(--muted); vertical-align:middle; line-height:1.6;
+  }
+  .tag.long, .tag.buy { color:var(--up); border-color:rgba(61,214,140,.45); background:rgba(61,214,140,.1); }
+  .tag.short, .tag.sell { color:var(--down); border-color:rgba(255,92,92,.45); background:rgba(255,92,92,.1); }
+  .tag.open { color:#7eb8ff; border-color:rgba(126,184,255,.4); background:rgba(126,184,255,.1); }
+  .tag.closed { color:var(--muted); border-color:var(--line); background:rgba(255,255,255,.04); }
+  .tag.pending { color:#e6c07b; border-color:rgba(230,192,123,.4); background:rgba(230,192,123,.1); }
+  .side-buy { color:var(--up); font-weight:700; }
+  .side-sell { color:var(--down); font-weight:700; }
+  .fill-row { align-items:flex-start; }
+  .fill-row .fill-main { display:flex; flex-direction:column; gap:2px; }
+  .st-meta { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:4px; }
+  .st-list a { align-items:flex-start; }
+  .st-list a .st-right { text-align:right; display:flex; flex-direction:column; gap:4px; align-items:flex-end; }
+  .pnl-lg { font-size:22px; font-weight:700; letter-spacing:-.02em; }
+  .paper .stats b { font-variant-numeric:tabular-nums; }
+  .btn.buy-on { background:var(--up); color:#04140c; border-color:var(--up); font-weight:700; }
+  .btn.sell-on { background:var(--down); color:#1a0606; border-color:var(--down); font-weight:700; }
+  #dlg .sheet .btn.buy-on { color:#04140c; }
+  #dlg .sheet .btn.sell-on { color:#1a0606; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal button, .cal i { min-height:52px; border-radius:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:13px; gap:2px; padding:4px 2px; }
+  .cal i { color:var(--muted); font-style:normal; min-height:28px; }
+  .cal button small { font-size:10px; font-weight:700; letter-spacing:0; line-height:1.1; opacity:.95; }
+  .chart-wrap { position:relative; }
+  .cal button small { color:inherit !important; }
+  .chart-tip { position:absolute; pointer-events:none; display:none; background:#111; border:1px solid #2a2a2a; padding:8px 10px; font-size:12px; z-index:3; white-space:nowrap; }
+  .chart-tip.on { display:block; }
+  #dlg { display:none; position:fixed; inset:0; z-index:40; background:rgba(0,0,0,.78); padding:24px; }
+  #dlg.show { display:flex; align-items:center; justify-content:center; }
+  #dlg .sheet { width:min(520px, 100%); max-height:86vh; overflow:auto; background:#0c0c0c; color:#f5f5f5; border:1px solid #2a2a2a; border-radius:0; padding:22px; }
+  #dlg .sheet h2 { margin:0 0 8px; font-size:18px; letter-spacing:.08em; color:#f5f5f5; text-transform:none; }
+  #dlg .sheet h2.up { color:var(--up); }
+  #dlg .sheet h2.down { color:var(--down); }
+  #dlg .sheet label { color:#8a8a8a; }
+  #dlg .sheet input, #dlg .sheet select, #dlg .sheet textarea { background:#111; color:#f5f5f5; box-shadow:none; border:1px solid #2a2a2a; }
+  /* solid = 白底黑字；勿被通用 .btn 浅色字盖掉，否则变成「白块」 */
+  #dlg .sheet .btn { color:#f5f5f5; }
+  #dlg .sheet .btn.solid, #dlg .sheet .primary { background:#f5f5f5; color:#000; border-color:#f5f5f5; }
+  #dlg .sheet .btn.line { background:transparent; color:#f5f5f5; }
+  #dlg .sheet .btn.up { color:#04140c; }
+  #dlg .sheet .btn.down { color:#1a0606; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#f5f5f5; color:#000; border-radius:0; padding:12px 16px; font-weight:700; display:none; z-index:50; }
+  #toast.show { display:block; }
+  canvas { width:100%; height:260px; display:block; }
+  .hide { display:none; }
+  .reasons { list-style:none; padding:0; margin:12px 0; }
+  .reasons li { display:flex; gap:8px; align-items:center; border-top:1px solid #2a2a2a; padding:8px 0; }
+
+</style>
+</head>
+<body>
+<header>
+  <b id="logo">交易账本</b>
+  <nav>
+    <button data-view="home">全景</button>
+    <button data-view="strategies">策略</button>
+    <button data-view="accounts">账户</button>
+  </nav>
+  <span style="flex:1"></span>
+  <button id="export">导出备份</button>
+  <button id="import">导入备份</button>
+  <input id="file" type="file" accept="application/json" class="hide">
+</header>
+<main id="app"></main>
+<div id="dlg"></div>
+<script>
+/* Qt WebEngine (Chromium ~87) lacks Array.at / crypto.randomUUID — polyfill before app logic */
+(function () {
+  if (!Array.prototype.at) {
+    Object.defineProperty(Array.prototype, "at", {
+      value: function (n) {
+        n = Math.trunc(n) || 0;
+        if (n < 0) n += this.length;
+        if (n < 0 || n >= this.length) return undefined;
+        return this[n];
+      },
+      writable: true,
+      configurable: true,
+    });
+  }
+  if (typeof crypto !== "undefined" && !crypto.randomUUID) {
+    crypto.randomUUID = function () {
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        var r = (Math.random() * 16) | 0;
+        var v = c === "x" ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+      });
+    };
+  }
+})();
+
+const KEY = "hengji-offline-v1";
+const useDb = location.protocol === "http:" || location.protocol === "https:";
+const empty = () => ({ accounts: [], strategies: [], records: [], view: "home", id: null });
+function normalize(raw) {
+  if (!raw || !Array.isArray(raw.accounts)) return empty();
+  return {
+    accounts: raw.accounts,
+    strategies: Array.isArray(raw.strategies) ? raw.strategies : [],
+    records: Array.isArray(raw.records) ? raw.records : [],
+    view: raw.view || "home",
+    id: raw.id || null,
+  };
+}
+let state = load();
+function load() {
+  try { return normalize(JSON.parse(localStorage.getItem(KEY) || "null")); }
+  catch { return empty(); }
+}
+function uid() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+}
+let dbTimer = 0;
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(state));
+  if (!useDb) return;
+  clearTimeout(dbTimer);
+  dbTimer = setTimeout(() => {
+    fetch("/api/ledger", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(state),
+    }).catch(() => {});
+  }, 200);
+}
+function go(view, id) { state.view = view; state.id = id || null; save(); draw(); }
+function money(n) { return n == null || !Number.isFinite(n) ? "—" : "¥" + n.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function pct(n) { if (n == null || !Number.isFinite(n)) return "—"; return (n > 0 ? "+" : "") + (n * 100).toFixed(2) + "%"; }
+function num(n, d) { return n == null || !Number.isFinite(n) ? "—" : n.toFixed(d); }
+function tone(n) { return n == null ? "" : n > 0 ? "up" : n < 0 ? "down" : ""; }
+function moneySigned(n) {
+  if (n == null || !Number.isFinite(n)) return "—";
+  const sign = n > 0 ? "+" : "";
+  return sign + money(n);
+}
+function dirLabel(s) {
+  if (s.type === "swing" && s.takeProfit != null && s.stopLoss != null) return s.takeProfit < s.stopLoss ? "空" : "多";
+  return s.direction === "short" ? "空" : "多";
+}
+function statusLabel(s) {
+  if (s.status === "closed") return "已结束";
+  if (s.status === "open") return "持仓中";
+  return "待开仓";
+}
+function statusClass(s) {
+  if (s.status === "closed") return "closed";
+  if (s.status === "open") return "open";
+  return "pending";
+}
+function dirClass(dir) {
+  return dir === "空" || dir === "short" ? "short" : "long";
+}
+function livePnl(s) {
+  if (s.status === "closed") return moneyPnl(s);
+  const book = bookOf(s.fills);
+  const mark = markPriceOf(s);
+  if (book.avg == null || mark == null || !book.qty) return book.realized || null;
+  return book.realized + (mark - book.avg) * book.qty;
+}
+function today() { return new Date().toISOString().slice(0, 10); }
+function netFlow(flows) {
+  return (flows || []).reduce((n, f) => n + ((f.kind === "withdraw" || f.kind === "otherOut") ? -Number(f.amount) : Number(f.amount) || 0), 0);
+}
+function seriesOf(records) {
+  const days = [...records].sort((a, b) => a.date.localeCompare(b.date));
+  const out = []; let prev = null;
+  for (const r of days) {
+    const flow = netFlow(r.flows);
+    if (prev == null) out.push({ date: r.date, balance: r.balance, flow, pnl: null, ret: null, benchmark: r.benchmark });
+    else {
+      const pnl = r.balance - prev - flow;
+      out.push({ date: r.date, balance: r.balance, flow, pnl, ret: prev ? pnl / prev : null, benchmark: r.benchmark });
+    }
+    prev = r.balance;
+  }
+  return out;
+}
+function benchRets(series) {
+  return series.map((p, i) => (i === 0 || p.benchmark == null || !Number.isFinite(p.benchmark) ? null : p.benchmark));
+}
+function stats(rets) {
+  const xs = rets.filter((x) => x != null && Number.isFinite(x));
+  if (!xs.length) return { total: null, dd: null, sharpe: null, vol: null };
+  let index = 1, peak = 1, dd = 0;
+  for (const r of xs) { index *= 1 + r; if (index > peak) peak = index; dd = Math.min(dd, index / peak - 1); }
+  const mean = xs.reduce((s, x) => s + x, 0) / xs.length;
+  const v = xs.length > 1 ? xs.reduce((s, x) => s + (x - mean) ** 2, 0) / (xs.length - 1) : 0;
+  const sd = Math.sqrt(v);
+  return { total: index - 1, dd, sharpe: sd ? (mean / sd) * Math.sqrt(252) : null, vol: xs.length > 1 ? sd * Math.sqrt(252) : null };
+}
+function curve(series) {
+  const bench = benchRets(series);
+  let m = 1, b = 1;
+  return series.map((p, i) => {
+    if (p.ret != null) m *= 1 + p.ret;
+    if (bench[i] != null) b *= 1 + bench[i];
+    return { date: p.date, mine: (m - 1) * 100, bench: (b - 1) * 100 };
+  });
+}
+function directionOf(tp, sl) { return tp < sl ? "short" : "long"; }
+function plannedRR(e, tp, sl) { const risk = Math.abs(e - sl); return risk ? Math.abs(tp - e) / risk : null; }
+function kelly(p, rr) { return rr > 0 ? p - (1 - p) / rr : 0; }
+function bookOf(fills) {
+  let qty = 0, avg = 0, realized = 0;
+  for (const f of fills || []) {
+    const q = Math.abs(f.qty); if (!q || !Number.isFinite(f.price)) continue;
+    const signed = f.side === "buy" ? q : -q;
+    if (qty === 0 || Math.sign(qty) === Math.sign(signed)) {
+      const next = qty + signed; avg = (Math.abs(qty) * avg + q * f.price) / Math.abs(next); qty = next;
+    } else {
+      const closing = Math.min(Math.abs(qty), q);
+      realized += (f.price - avg) * closing * Math.sign(qty);
+      qty += signed;
+      if (qty === 0) avg = 0; else if (Math.sign(qty) === Math.sign(signed)) avg = f.price;
+    }
+  }
+  return { qty, avg: qty ? avg : null, realized };
+}
+function typeName(s) {
+  if (s.type === "swing") return "波段";
+  if (s.type === "daily") return "每日";
+  return "自由";
+}
+function latestBalance(accountId) {
+  const series = seriesOf(state.records.filter((r) => r.accountId === accountId));
+  const last = series.length ? series[series.length - 1] : null;
+  return last ? last.balance : null;
+}
+function totalAssets() {
+  return state.accounts.reduce((sum, a) => sum + (latestBalance(a.id) || 0), 0);
+}
+function markPriceOf(s) {
+  if (s.lastClose != null && Number.isFinite(s.lastClose)) return s.lastClose;
+  if (s.closePrice != null && Number.isFinite(s.closePrice) && s.status === "closed") return s.closePrice;
+  return null;
+}
+function strategyNotional(s) {
+  if (s.status === "closed") return 0;
+  const book = bookOf(s.fills);
+  if (!book.qty) return 0;
+  const px = markPriceOf(s);
+  if (px == null) return null;
+  return Math.abs(book.qty) * px;
+}
+function openPositionValue() {
+  let sum = 0, missing = 0, counted = 0;
+  for (const s of state.strategies.filter((x) => x.status !== "closed")) {
+    const book = bookOf(s.fills);
+    if (!book.qty) continue;
+    const v = strategyNotional(s);
+    if (v == null) { missing += 1; continue; }
+    sum += v; counted += 1;
+  }
+  return { sum, missing, counted };
+}
+function positionSizeInfo() {
+  const total = totalAssets();
+  const pos = openPositionValue();
+  if (!total) return { total: 0, sum: pos.sum, ratio: null, missing: pos.missing };
+  return { total, sum: pos.sum, ratio: pos.sum / total, missing: pos.missing };
+}
+function monthKey(d) {
+  const x = d || new Date();
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`;
+}
+function monthPnlInfo(key) {
+  const mk = key || monthKey();
+  let pnl = 0, has = false, startSum = 0;
+  for (const a of state.accounts) {
+    const series = seriesOf(state.records.filter((r) => r.accountId === a.id));
+    const inMonth = series.filter((p) => p.date.startsWith(mk));
+    if (!inMonth.length) continue;
+    const withPnl = inMonth.filter((p) => p.pnl != null);
+    if (withPnl.length) {
+      has = true;
+      pnl += withPnl.reduce((s, p) => s + p.pnl, 0);
+    }
+    // equity just before first month day (or first balance in month if no prior)
+    const first = inMonth[0];
+    const idx = series.findIndex((p) => p.date === first.date);
+    if (idx > 0) startSum += series[idx - 1].balance;
+    else if (first) startSum += first.balance - (first.flow || 0) - (first.pnl || 0);
+  }
+  const ret = has && startSum ? pnl / startSum : (has ? null : null);
+  return { key: mk, pnl: has ? pnl : null, ret: has && startSum ? pnl / startSum : null, has };
+}
+function moneyPnl(s) {
+  if (s.status !== "closed" || s.closePrice == null) return null;
+  const book = bookOf(s.fills);
+  if (!(s.fills || []).length) return null;
+  const leg = book.avg == null ? 0 : (s.closePrice - book.avg) * book.qty;
+  return book.realized + leg;
+}
+function unitPnl(s) { const m = moneyPnl(s); if (m == null) return null; const sh = Math.abs(bookOf(s.fills).qty); return sh ? m / sh : m; }
+function tradeStats(list) {
+  const pnls = list.map(unitPnl).filter((x) => x != null);
+  const wins = pnls.filter((x) => x > 0), losses = pnls.filter((x) => x < 0);
+  const aw = wins.length ? wins.reduce((s, x) => s + x, 0) / wins.length : null;
+  const al = losses.length ? Math.abs(losses.reduce((s, x) => s + x, 0) / losses.length) : null;
+  return { closed: pnls.length, win: pnls.length ? wins.length / pnls.length : null, payoff: aw != null && al ? aw / al : null };
+}
+function toast(msg) {
+  let t = document.getElementById("toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2400);
+}
+function dlg(html, onmount) {
+  const d = document.getElementById("dlg");
+  d.innerHTML = `<div class="sheet">${html}</div>`;
+  d.classList.add("show");
+  const sheet = d.querySelector(".sheet");
+  sheet.close = () => d.classList.remove("show");
+  d.onclick = (e) => { if (e.target === d) sheet.close(); };
+  d.querySelectorAll("[data-close]").forEach((b) => b.onclick = () => sheet.close());
+  if (onmount) onmount(sheet);
+}
+function field(label, inner, hint) { return `<label>${label}</label>${inner}${hint ? `<p class="muted" style="margin:6px 0 0;font-size:13px">${hint}</p>` : ""}`; }
+
+function drawChart(canvas, points) {
+  const wrap = canvas.parentElement;
+  let tip = wrap && wrap.querySelector(".chart-tip");
+  if (wrap && !tip) {
+    tip = document.createElement("div");
+    tip.className = "chart-tip";
+    wrap.appendChild(tip);
+  }
+  const c = canvas.getContext("2d");
+  const dpr = 2;
+  const w = canvas.width = canvas.clientWidth * dpr, h = canvas.height = 520;
+  c.clearRect(0, 0, w, h);
+  if (points.length < 2) return;
+  const ys = points.flatMap((p) => [p.mine, p.bench]);
+  let lo = Math.min(0, ...ys), hi = Math.max(0, ...ys);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const pad = 36;
+  const X = (i) => pad + (i / (points.length - 1)) * (w - pad - 12);
+  const Y = (v) => 16 + (hi - v) / (hi - lo) * (h - 48);
+  const paint = (hiIdx) => {
+    c.clearRect(0, 0, w, h);
+    c.strokeStyle = "#2a2a2a"; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(pad, Y(0)); c.lineTo(w - 8, Y(0)); c.stroke();
+    c.fillStyle = "#8a8a8a"; c.font = "22px sans-serif";
+    c.fillText(hi.toFixed(1) + "%", 0, 28); c.fillText(lo.toFixed(1) + "%", 0, h - 20);
+    function line(key, color) {
+      c.beginPath(); c.strokeStyle = color; c.lineWidth = 3;
+      points.forEach((p, i) => i ? c.lineTo(X(i), Y(p[key])) : c.moveTo(X(i), Y(p[key])));
+      c.stroke();
+    }
+    line("mine", "#f5f5f5"); line("bench", "#ff5c5c");
+    c.fillStyle = "#8a8a8a"; c.fillText(points[0].date.slice(5), X(0), h - 4);
+    c.fillText(points[points.length - 1].date.slice(5), X(points.length - 1) - 70, h - 4);
+    if (hiIdx != null && hiIdx >= 0) {
+      const p = points[hiIdx];
+      const x = X(hiIdx);
+      c.strokeStyle = "#555"; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(x, 12); c.lineTo(x, h - 28); c.stroke();
+      c.fillStyle = "#f5f5f5"; c.beginPath(); c.arc(x, Y(p.mine), 5, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#ff5c5c"; c.beginPath(); c.arc(x, Y(p.bench), 5, 0, Math.PI * 2); c.fill();
+    }
+  };
+  paint(null);
+  canvas.onmousemove = (ev) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) / rect.width * w;
+    let best = 0, bestDist = Infinity;
+    for (let i = 0; i < points.length; i++) {
+      const d = Math.abs(X(i) - x);
+      if (d < bestDist) { bestDist = d; best = i; }
+    }
+    paint(best);
+    if (tip) {
+      const p = points[best];
+      tip.classList.add("on");
+      tip.innerHTML = `<b>${p.date}</b><br>我的 ${p.mine.toFixed(2)}%<br>基准 ${p.bench.toFixed(2)}%`;
+      const left = Math.min(Math.max(ev.clientX - rect.left + 12, 0), rect.width - 140);
+      tip.style.left = left + "px";
+      tip.style.top = Math.max(ev.clientY - rect.top - 56, 0) + "px";
+    }
+  };
+  canvas.onmouseleave = () => { paint(null); if (tip) tip.classList.remove("on"); };
+}
+
+function home() {
+  const total = totalAssets();
+  const open = state.strategies.filter((s) => s.status !== "closed");
+  const month = monthPnlInfo();
+  const monthLabel = month.has
+    ? `<span class="${tone(month.pnl)}">${money(month.pnl)}</span>${month.ret != null ? ` · <span class="${tone(month.ret)}">${pct(month.ret)}</span>` : ""}`
+    : "—";
+  return `
+    <p class="muted">全景</p>
+    <p class="muted" style="margin:0 0 4px;letter-spacing:.12em;text-transform:uppercase;font-size:11px">总金额</p>
+    <h1>${state.accounts.length ? money(total) : "还没有账户"}</h1>
+    <p class="muted">${state.accounts.length ? `本月盈亏 ${monthLabel}` : "空白账本。先建账户，再每天记下余额和基准收益率。"}</p>
+    ${state.accounts.length ? "" : `<p><button class="btn solid" id="go-acc">创建账户</button></p>`}
+    <div class="list">${state.accounts.map((a) => {
+      return `<a href="#" data-acc="${a.id}"><span><b>${esc(a.name)}</b><br><span class="muted">${money(latestBalance(a.id))}</span></span><span>›</span></a>`;
+    }).join("")}</div>
+    <div class="row" style="margin-top:28px"><h2>进行中的策略</h2><button class="btn solid" id="new-st">创建策略</button></div>
+    <div class="list st-list">${open.length ? open.map((s) => {
+      const v = strategyNotional(s);
+      const mark = markPriceOf(s);
+      const book = bookOf(s.fills);
+      const dir = dirLabel(s);
+      const cash = livePnl(s);
+      const sub = book.qty
+        ? (mark != null ? `${money(v)} · 收盘 ${num(mark, 2)}` : "待记收盘价")
+        : "空仓";
+      return `<a href="#" data-st="${s.id}"><span><b>${esc(s.title)}</b><div class="st-meta"><span class="tag">${typeName(s)}</span><span class="tag ${dirClass(dir)}">${dir}</span><span class="muted">${sub}</span></div></span><span class="st-right">${cash != null ? `<b class="${tone(cash)}">${moneySigned(cash)}</b>` : `<span class="muted">—</span>`}</span></a>`;
+    }).join("") : `<p class="muted">没有未结束的策略。</p>`}</div>`;
+}
+function accountsPage() {
+  const total = totalAssets();
+  return `<div class="row"><div><p class="muted" style="margin:0 0 4px;letter-spacing:.12em;text-transform:uppercase;font-size:11px">总金额</p><h1 style="margin:0">${state.accounts.length ? money(total) : "还没有账户"}</h1></div><button class="btn solid" id="new-acc">创建账户</button></div>
+    <div class="list" style="margin-top:20px">${state.accounts.map((a) => `<a href="#" data-acc="${a.id}"><span><b>${esc(a.name)}</b><br><span class="muted">${money(latestBalance(a.id))}</span></span><span>›</span></a>`).join("") || `<p class="muted">还没有账户。</p>`}</div>`;
+}
+function accountPage(a) {
+  const recs = state.records.filter((r) => r.accountId === a.id);
+  const series = seriesOf(recs);
+  const st = stats(series.map((p) => p.ret));
+  const bench = stats(benchRets(series));
+  const pts = curve(series);
+  const latest = series.at(-1);
+  const cells = calendar(series);
+  const mine = state.strategies.filter((s) => s.accountId === a.id);
+  const trades = tradeStats(mine);
+  const figures = [["至今收益", pct(st.total), tone(st.total)], ["最大回撤", pct(st.dd), tone(st.dd)], ["夏普比率", num(st.sharpe, 2), ""], ["波动率", st.vol == null ? "—" : (st.vol * 100).toFixed(2) + "%", ""], ["基准收益率", pct(bench.total), tone(bench.total)], ["基准波动率", bench.vol == null ? "—" : (bench.vol * 100).toFixed(2) + "%", ""]];
+  const recent = [...recs].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6);
+  return `<p class="muted" id="back-acc" style="cursor:pointer">账户</p>
+    <div class="row"><div><h1>${esc(a.name)}</h1><p style="font-size:28px;font-weight:700;margin:8px 0 0">${latest ? money(latest.balance) : "还没有余额"}</p>
+      <p class="muted" style="margin:6px 0 0">${latest ? `最近申报 ${latest.date}` : "点每日记录，从第一天的余额开始。"}</p></div>
+    <button class="btn solid" id="add-day">每日记录</button></div>
+    <div class="grid2" style="margin-top:24px">
+      <section><h2>收益日历</h2>${series.length ? cells : `<p class="muted">还没有每日记录。日历会按当天收益率上色，可以切到月和年。</p>`}</section>
+      <section><h2>收益曲线</h2>
+        ${pts.length < 2 ? `<p class="muted">至少记下两天余额，才会有收益曲线。</p>` : `<p class="muted" style="font-size:13px"><span style="border-top:2px solid #f5f5f5;padding:0 14px;margin-right:12px"></span>我的收益 <span style="border-top:2px solid #ff5c5c;padding:0 14px;margin:0 8px 0 12px"></span>基准收益率 · 悬停可看当日</p><div class="chart-wrap"><canvas id="chart"></canvas></div>`}
+        <p class="muted" style="font-size:13px">基准线用每日记录里填的收益率，从第二天起累计。没填的日子红线不动。</p>
+      </section>
+    </div>
+    <div class="stats">${figures.map(([k, v, c]) => `<div><span class="muted">${k}</span><b class="${c}">${v}</b></div>`).join("")}</div>
+    <div class="row" style="margin-top:28px"><h2 style="margin:0">这个账户的策略</h2><p class="muted">胜率 ${trades.win == null ? "—" : (trades.win * 100).toFixed(2) + "%"} · 事后盈亏比 ${trades.payoff == null ? "—" : trades.payoff.toFixed(2)} · 已结束 ${trades.closed}</p></div>
+    <div class="list">${mine.map(strategyLine).join("") || `<p class="muted">还没有记到这个账户上的策略。</p>`}</div>
+    ${recent.length ? `<h2 style="margin-top:28px">最近申报</h2><div class="list">${recent.map((r) => `<button class="item" data-rec="${r.date}" style="width:100%;background:none;color:inherit;height:auto;font:inherit;cursor:pointer"><span>${r.date}</span><b>${money(r.balance)}</b></button>`).join("")}</div>` : ""}
+    <div style="margin-top:28px">
+      <button class="btn" id="del-acc" style="text-decoration:underline">删除这个账户</button>
+      <div id="del-acc-box" class="hide"><p class="muted">会一起删掉这个账户的策略和每日记录。</p><button class="btn down" id="del-acc-ok">确认删除</button> <button class="btn line" id="del-acc-no">取消</button></div>
+    </div>`;
+}
+function strategyLine(s) {
+  const dir = dirLabel(s);
+  const book = bookOf(s.fills);
+  const pnl = unitPnl(s);
+  const move = pnl != null && book.avg ? pnl / book.avg : null;
+  const cash = livePnl(s);
+  return `<div class="item" style="align-items:center"><a href="#" data-st="${s.id}" style="flex:1;color:inherit;text-decoration:none"><b>${esc(s.title)}</b>
+    <div class="st-meta"><span class="tag">${typeName(s)}</span><span class="tag ${dirClass(dir)}">${dir}</span><span class="tag ${statusClass(s)}">${statusLabel(s)}</span>${move != null ? `<span class="${tone(move)}">${pct(move)}</span>` : ""}${cash != null ? `<span class="${tone(cash)}">${moneySigned(cash)}</span>` : ""}</div></a><span style="white-space:nowrap"><button class="${s.judgment === "rational" ? "btn up" : "btn line"}" data-judge="${s.id}" data-val="rational">理性</button> <button class="${s.judgment === "irrational" ? "btn down" : "btn line"}" data-judge="${s.id}" data-val="irrational">非理性</button></span></div>`;
+}
+let cal = { view: "day", year: new Date().getFullYear(), month: new Date().getMonth() };
+function compoundRange(series, prefix) {
+  const xs = series.filter((p) => p.date.startsWith(prefix) && p.ret != null);
+  if (!xs.length) return null;
+  return xs.reduce((acc, p) => acc * (1 + p.ret), 1) - 1;
+}
+function cellStyle(ret, recorded) {
+  // 实心底用深色字；浅底用亮色字 — 避免 .up/.down 盖成同色看不见
+  if (!recorded) return "";
+  if (ret == null) return "background:#222;color:#f5f5f5";
+  if (ret >= 0.01) return "background:#2f9e68;color:#ffffff";
+  if (ret > 0) return "background:rgba(61,214,140,.28);color:#b8f5d4";
+  if (ret <= -0.01) return "background:#c44a4a;color:#ffffff";
+  if (ret < 0) return "background:rgba(255,92,92,.28);color:#ffc4c4";
+  return "background:#222;color:#f5f5f5";
+}
+function calendar(series) {
+  const map = new Map(series.map((p) => [p.date, p]));
+  const title = cal.view === "day" ? `${cal.year}年${cal.month + 1}月` : cal.view === "month" ? `${cal.year}年` : "按年";
+  let html = `<div class="row" style="margin-bottom:12px"><div>${cal.view === "year" ? "" : `<button class="btn" data-cal="prev">‹</button>`}<b style="margin:0 8px">${title}</b>${cal.view === "year" ? "" : `<button class="btn" data-cal="next">›</button>`}</div><div><button class="btn ${cal.view === "day" ? "solid" : ""}" data-calview="day">日</button><button class="btn ${cal.view === "month" ? "solid" : ""}" data-calview="month">月</button><button class="btn ${cal.view === "year" ? "solid" : ""}" data-calview="year">年</button></div></div>`;
+  if (cal.view === "day") {
+    const lead = (new Date(cal.year, cal.month, 1).getDay() + 6) % 7;
+    const days = new Date(cal.year, cal.month + 1, 0).getDate();
+    html += `<div class="cal">${"一二三四五六日".split("").map((d) => `<i>${d}</i>`).join("")}`;
+    for (let i = 0; i < lead; i++) html += `<i></i>`;
+    for (let d = 1; d <= days; d++) {
+      const date = `${cal.year}-${String(cal.month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const point = map.get(date);
+      const retTxt = point && point.ret != null ? `<small>${pct(point.ret)}</small>` : (point ? `<small>·</small>` : "");
+      html += `<button data-date="${date}" style="${cellStyle(point ? point.ret : null, !!point)}"><span>${d}</span>${retTxt}</button>`;
+    }
+    html += `</div>`;
+  } else if (cal.view === "month") {
+    html += `<div class="cal" style="grid-template-columns:repeat(3,1fr)">`;
+    for (let m = 0; m < 12; m++) {
+      const key = `${cal.year}-${String(m + 1).padStart(2, "0")}`;
+      const ret = compoundRange(series, key);
+      html += `<button data-month="${m}" data-year="${cal.year}" style="height:64px;${cellStyle(ret, ret != null)}">${m + 1}月<br>${ret == null ? "" : pct(ret)}</button>`;
+    }
+    html += `</div>`;
+  } else {
+    const years = [...new Set([...series.map((p) => p.date.slice(0, 4)), String(new Date().getFullYear())])].sort();
+    html += years.map((year) => {
+      const ret = compoundRange(series, year);
+      return `<button class="item" data-year="${year}" style="width:100%;background:#0c0c0c;color:inherit;height:auto;margin-bottom:8px;border-radius:12px;padding:12px"><b>${year}</b><span class="${tone(ret)}">${pct(ret)}</span></button>`;
+    }).join("");
+  }
+  return html;
+}
+function strategiesPage() {
+  return `<div class="row"><div><p class="muted">策略模块</p><h1>策略记录</h1></div><button class="btn solid" id="new-st">创建策略</button></div>
+    <div class="list st-list">${state.strategies.map((s) => {
+      const account = state.accounts.find((a) => a.id === s.accountId);
+      const dir = dirLabel(s);
+      const cash = livePnl(s);
+      const book = bookOf(s.fills);
+      const upnl = unitPnl(s);
+      const move = s.status === "closed" && upnl != null && book.avg ? upnl / book.avg : null;
+      return `<a href="#" data-st="${s.id}"><span><b>${esc(s.title)}</b>
+        <div class="st-meta"><span class="tag">${typeName(s)}</span><span class="tag ${dirClass(dir)}">${dir}</span><span class="tag ${statusClass(s)}">${statusLabel(s)}</span><span class="muted">${account ? esc(account.name) : "未分配"}</span></div></span>
+        <span class="st-right">${cash != null ? `<b class="${tone(cash)}">${moneySigned(cash)}</b>` : `<span class="muted">—</span>`}${move != null ? `<span class="${tone(move)}">${pct(move)}</span>` : ""}</span></a>`;
+    }).join("") || `<p class="muted">还没有策略。波段要填价位；自由可记成交与收盘价。</p>`}</div>`;
+}
+function strategyPage(s) {
+  const account = state.accounts.find((a) => a.id === s.accountId);
+  const dir = s.type === "swing" && s.takeProfit != null && s.stopLoss != null ? directionOf(s.takeProfit, s.stopLoss) : s.direction;
+  const dirZh = dir === "short" ? "空" : "多";
+  const rr = s.type === "swing" ? plannedRR(s.entry, s.takeProfit, s.stopLoss) : null;
+  const book = bookOf(s.fills);
+  const cash = livePnl(s);
+  const recs = state.records.filter((r) => r.accountId === s.accountId);
+  const bal = seriesOf(recs).at(-1)?.balance ?? null;
+  const fills = (s.fills || []).map((f, i) => {
+    const after = bookOf(s.fills.slice(0, i + 1));
+    const sideCls = f.side === "buy" ? "side-buy" : "side-sell";
+    const sideTxt = f.side === "buy" ? "买入" : "卖出";
+    return `<div class="item fill-row"><span class="fill-main"><span><span class="${sideCls}">${sideTxt}</span> <b>${f.qty}</b> @ ${num(f.price, 2)}</span><span class="muted">持仓 ${after.qty}${after.avg != null ? " · 成本 " + num(after.avg, 2) : ""}</span></span>${s.status === "closed" ? "" : `<button data-del-fill="${f.id}">删除</button>`}</div>`;
+  }).join("");
+  const kellyHtml = rr == null ? "" : `<p style="font-weight:700">3/4 凯利仓位</p><div class="stats">${[0.5, 0.55, 0.65].map((p) => {
+    const full = kelly(p, rr); const sug = Math.max(0, full * 0.75);
+    return `<div><span class="muted">胜率 ${p * 100}%</span><b>${(sug * 100).toFixed(1)}%</b><span class="muted">${full <= 0 ? "不建议开仓" : bal != null ? money(sug * bal) : "占权益"}</span></div>`;
+  }).join("")}</div>`;
+  const pnlBlock = cash != null
+    ? `<p class="muted" style="margin:16px 0 0">${s.status === "closed" ? "全部平仓盈亏" : "当前盈亏"}</p><p class="pnl-lg ${tone(cash)}">${moneySigned(cash)}</p>`
+    : "";
+  return `<p class="muted" id="back-st" style="cursor:pointer">策略</p>
+    <article class="paper">
+      <div class="st-meta" style="margin:0 0 8px"><span class="tag">${typeName(s)}</span><span class="tag ${dirClass(dirZh)}">${dirZh === "多" ? "多头" : "空头"}</span><span class="tag ${statusClass(s)}">${statusLabel(s)}</span></div>
+      <h1 style="margin-top:0">${s.title}</h1>
+      <p class="muted">${account ? account.name : "未分配账户"}${rr != null ? ` · 计划盈亏比 <span class="up">${num(rr, 2)}</span>` : ""}</p>
+      ${pnlBlock}
+      ${s.type === "swing" ? `<div class="stats"><div><span class="muted">开仓</span><b>${num(s.entry, 2)}</b></div><div><span class="muted">止盈</span><b class="up">${num(s.takeProfit, 2)}</b></div><div><span class="muted">止损</span><b class="down">${num(s.stopLoss, 2)}</b></div></div>` : `<p>${s.overview || ""}</p>`}
+      ${book.avg != null ? `<p>开仓成本 ${num(book.avg, 2)} · 持仓 <b>${book.qty}</b>${book.realized ? ` · 中途已实现 <span class="${tone(book.realized)}">${moneySigned(book.realized)}</span>` : ""}</p>` : ""}
+      ${s.status !== "closed" && book.qty ? `<p>收盘价 ${markPriceOf(s) != null ? num(markPriceOf(s), 2) : "未记"}${s.lastCloseDate ? ` · ${s.lastCloseDate}` : ""} · 持仓金额 ${strategyNotional(s) != null ? money(strategyNotional(s)) : "—"} <button class="btn line" id="set-close" type="button">记收盘价</button></p>` : ""}
+      ${s.status === "closed" ? `<p><span class="${s.closeKind === "sl" ? "down" : "up"}">${s.closeKind === "sl" ? "止损" : "止盈"}</span>平仓 ${num(s.closePrice, 2)}</p>` : ""}
+      ${kellyHtml}
+      <ul class="reasons">${(s.reasons || []).map((r) => `<li><span style="flex:1;${r.mark === "no" ? "opacity:.5;text-decoration:line-through" : ""}">${r.text}</span>
+        <button data-mark="${r.id}" data-val="yes">勾</button><button data-mark="${r.id}" data-val="no">叉</button></li>`).join("")}</ul>
+      <h2>开仓明细</h2>
+      <p class="muted">每一笔填方向、数量、股价。止盈和止损把剩下的仓全部平掉。</p>
+      <div class="list">${fills || `<p class="muted">还没有成交。</p>`}</div>
+      ${s.status === "closed" ? "" : `<p><button class="btn solid" id="add-fill">记一笔</button></p>`}
+      ${book.qty !== 0 ? `<div class="row"><button class="btn up" id="tp">止盈</button><button class="btn down" id="sl">止损</button></div>` : `<p class="muted">${(s.fills || []).length ? "现在是空仓。" : "先记一笔。"}止盈和止损只在还有持仓时出现。</p>`}
+    </article>
+    <section style="margin-top:16px">${(s.notes || []).map((n) => `<article class="card" style="margin-bottom:12px"><input data-note-title="${n.id}" value="${esc(n.title)}"><textarea data-note="${n.id}">${esc(n.body)}</textarea></article>`).join("")}
+      <button class="btn line" id="add-note">新的一页</button></section>
+    <div style="margin-top:28px">
+      <button class="btn" id="del-st" style="text-decoration:underline">删除这个策略</button>
+      <div id="del-st-box" class="hide"><p class="muted">会删掉成交、备注和收盘价记录，不可恢复。</p><button class="btn down" id="del-st-ok">确认删除</button> <button class="btn line" id="del-st-no">取消</button></div>
+    </div>`;
+}
+function esc(s) {
+  return String(s || "").replace(/[&<>"]/g, (c) => (c === "&" ? "\u0026amp;" : c === "<" ? "\u0026lt;" : c === ">" ? "\u0026gt;" : "\u0026quot;"));
+}
+
+function draw() {
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === (state.view === "strategy" ? "strategies" : state.view === "account" ? "accounts" : state.view)));
+  const app = document.getElementById("app");
+  if (state.view === "strategies") app.innerHTML = strategiesPage();
+  else if (state.view === "strategy") {
+    const s = state.strategies.find((x) => x.id === state.id);
+    app.innerHTML = s ? strategyPage(s) : `<p>没有这本策略</p>`;
+  } else if (state.view === "accounts") app.innerHTML = accountsPage();
+  else if (state.view === "account") {
+    const a = state.accounts.find((x) => x.id === state.id);
+    app.innerHTML = a ? accountPage(a) : `<p>没有这个账户</p>`;
+    const canvas = document.getElementById("chart");
+    if (canvas && a) drawChart(canvas, curve(seriesOf(state.records.filter((r) => r.accountId === a.id))));
+  } else app.innerHTML = home();
+  bind();
+}
+function bind() {
+  document.getElementById("logo").onclick = () => go("home");
+  document.querySelectorAll("[data-acc]").forEach((el) => el.onclick = (e) => { e.preventDefault(); go("account", el.dataset.acc); });
+  document.querySelectorAll("[data-st]").forEach((el) => el.onclick = (e) => { e.preventDefault(); go("strategy", el.dataset.st); });
+  const ga = document.getElementById("go-acc"); if (ga) ga.onclick = () => go("accounts");
+  const na = document.getElementById("new-acc"); if (na) na.onclick = askAccount;
+  const ns = document.getElementById("new-st"); if (ns) ns.onclick = askStrategy;
+  const backA = document.getElementById("back-acc"); if (backA) backA.onclick = () => go("accounts");
+  const backS = document.getElementById("back-st"); if (backS) backS.onclick = () => go("strategies");
+  const addDay = document.getElementById("add-day"); if (addDay) addDay.onclick = () => askRecord(state.id, today());
+  document.querySelectorAll("[data-date]").forEach((b) => b.onclick = () => askRecord(state.id, b.dataset.date));
+  document.querySelectorAll("[data-rec]").forEach((b) => b.onclick = () => askRecord(state.id, b.dataset.rec));
+  document.querySelectorAll("[data-cal]").forEach((b) => b.onclick = () => {
+    const delta = b.dataset.cal === "prev" ? -1 : 1;
+    if (cal.view === "day") { const d = new Date(cal.year, cal.month + delta, 1); cal.year = d.getFullYear(); cal.month = d.getMonth(); }
+    else cal.year += delta;
+    draw();
+  });
+  document.querySelectorAll("[data-calview]").forEach((b) => b.onclick = () => { cal.view = b.dataset.calview; draw(); });
+  document.querySelectorAll("[data-month]").forEach((b) => b.onclick = () => { cal.year = +b.dataset.year; cal.month = +b.dataset.month; cal.view = "day"; draw(); });
+  document.querySelectorAll("[data-year]").forEach((b) => b.onclick = () => { cal.year = +b.dataset.year; cal.month = 0; cal.view = "month"; draw(); });
+  document.querySelectorAll("[data-judge]").forEach((b) => b.onclick = (e) => {
+    e.preventDefault();
+    const s = state.strategies.find((x) => x.id === b.dataset.judge);
+    if (!s) return;
+    s.judgment = s.judgment === b.dataset.val ? null : b.dataset.val;
+    save(); draw();
+  });
+  const del = document.getElementById("del-acc");
+  const box = document.getElementById("del-acc-box");
+  if (del && box) del.onclick = () => { del.classList.add("hide"); box.classList.remove("hide"); };
+  const delNo = document.getElementById("del-acc-no");
+  if (delNo && del && box) delNo.onclick = () => { box.classList.add("hide"); del.classList.remove("hide"); };
+  const delOk = document.getElementById("del-acc-ok");
+  if (delOk) delOk.onclick = () => {
+    const id = state.id;
+    state.accounts = state.accounts.filter((a) => a.id !== id);
+    state.strategies = state.strategies.filter((s) => s.accountId !== id);
+    state.records = state.records.filter((r) => r.accountId !== id);
+    go("accounts");
+  };
+  const delSt = document.getElementById("del-st");
+  const delStBox = document.getElementById("del-st-box");
+  if (delSt && delStBox) delSt.onclick = () => { delSt.classList.add("hide"); delStBox.classList.remove("hide"); };
+  const delStNo = document.getElementById("del-st-no");
+  if (delStNo && delSt && delStBox) delStNo.onclick = () => { delStBox.classList.add("hide"); delSt.classList.remove("hide"); };
+  const delStOk = document.getElementById("del-st-ok");
+  if (delStOk) delStOk.onclick = () => {
+    const id = state.id;
+    state.strategies = state.strategies.filter((s) => s.id !== id);
+    save();
+    go("strategies");
+  };
+  const addFill = document.getElementById("add-fill"); if (addFill) addFill.onclick = () => askFill(state.id);
+  const setClose = document.getElementById("set-close"); if (setClose) setClose.onclick = () => askMarkClose(state.id);
+  const tp = document.getElementById("tp"); if (tp) tp.onclick = () => askClose(state.id, "tp");
+  const sl = document.getElementById("sl"); if (sl) sl.onclick = () => askClose(state.id, "sl");
+  const addNote = document.getElementById("add-note"); if (addNote) addNote.onclick = () => {
+    const s = state.strategies.find((x) => x.id === state.id); s.notes.push({ id: uid(), title: today(), body: "" }); save(); draw();
+  };
+  document.querySelectorAll("[data-note]").forEach((el) => el.oninput = () => {
+    const s = state.strategies.find((x) => x.id === state.id);
+    const n = s.notes.find((x) => x.id === el.dataset.note); n.body = el.value; save();
+  });
+  document.querySelectorAll("[data-note-title]").forEach((el) => el.oninput = () => {
+    const s = state.strategies.find((x) => x.id === state.id);
+    s.notes.find((x) => x.id === el.dataset.noteTitle).title = el.value; save();
+  });
+  document.querySelectorAll("[data-mark]").forEach((b) => b.onclick = () => {
+    const s = state.strategies.find((x) => x.id === state.id);
+    s.reasons.find((r) => r.id === b.dataset.mark).mark = b.dataset.val; save(); draw();
+  });
+  document.querySelectorAll("[data-del-fill]").forEach((b) => b.onclick = () => {
+    const s = state.strategies.find((x) => x.id === state.id);
+    s.fills = s.fills.filter((f) => f.id !== b.dataset.delFill);
+    if (!s.fills.length && s.status !== "closed") s.status = "pending";
+    save(); draw();
+  });
+}
+function askAccount() {
+  dlg(`<h2>创建账户</h2>${field("名称", `<input id="nm" placeholder="主账户">`)}<p><button class="btn solid" id="ok">创建</button> <button class="btn" data-close>取消</button></p>`, (d) => {
+    d.querySelector("#ok").onclick = () => {
+      const name = d.querySelector("#nm").value.trim() || "主账户";
+      const id = uid(); state.accounts.push({ id, name }); save(); d.close(); go("account", id);
+    };
+  });
+}
+function askStrategy() {
+  if (!state.accounts.length) { toast("先建一个账户"); return; }
+  dlg(`<h2>创建策略</h2>
+    <p><button class="btn solid" id="swing">波段策略</button> <button class="btn line" id="free">自由策略</button></p>
+    <div id="form"></div>`, (d) => {
+    d.querySelector("#swing").onclick = () => swingForm(d);
+    d.querySelector("#free").onclick = () => freeForm(d);
+  });
+}
+function accountOptions(selected) {
+  return state.accounts.map((a) => `<option value="${a.id}" ${a.id === selected ? "selected" : ""}>${a.name}</option>`).join("");
+}
+function swingForm(d) {
+  d.querySelector("#form").innerHTML = `${field("账户", `<select id="acc">${accountOptions(state.id)}</select>`)}
+    ${field("标的", `<input id="title" placeholder="贵州茅台">`)}
+    ${field("开仓位置", `<input id="entry" inputmode="decimal">`)}
+    ${field("止盈位置", `<input id="tp" inputmode="decimal">`)}
+    ${field("止损位置", `<input id="sl" inputmode="decimal">`)}
+    <p id="live" class="muted"></p>
+    ${field("理由，一行一条", `<textarea id="reasons"></textarea>`)}
+    <p><button class="btn solid" id="ok">创建</button></p>`;
+  const live = () => {
+    const e = +d.querySelector("#entry").value, tp = +d.querySelector("#tp").value, sl = +d.querySelector("#sl").value;
+    const box = d.querySelector("#live");
+    if (![e, tp, sl].every((n) => n > 0) || tp === sl) { box.textContent = ""; return; }
+    const dir = directionOf(tp, sl), rr = plannedRR(e, tp, sl);
+    box.textContent = `${dir === "short" ? "空头" : "多头"} · 盈亏比 ${rr == null ? "—" : rr.toFixed(2)}`;
+  };
+  ["#entry", "#tp", "#sl"].forEach((s) => d.querySelector(s).oninput = live);
+  d.querySelector("#ok").onclick = () => {
+    const title = d.querySelector("#title").value.trim();
+    const entry = +d.querySelector("#entry").value, tp = +d.querySelector("#tp").value, sl = +d.querySelector("#sl").value;
+    if (!title || ![entry, tp, sl].every((n) => n > 0) || tp === sl) return toast("标的和三个价格都要填，止盈和止损不能相同");
+    const id = uid();
+    state.strategies.push({ id, type: "swing", accountId: d.querySelector("#acc").value, title, status: "pending", direction: directionOf(tp, sl), overview: "", entry, takeProfit: tp, stopLoss: sl, reasons: d.querySelector("#reasons").value.split("\n").map((t) => t.trim()).filter(Boolean).map((text) => ({ id: uid(), text, mark: "yes" })), notes: [], fills: [], closePrice: null, closeKind: null, lastClose: null, lastCloseDate: null });
+    save(); d.close(); go("strategy", id);
+  };
+}
+function freeForm(d) {
+  d.querySelector("#form").innerHTML = `${field("账户", `<select id="acc">${accountOptions(state.id)}</select>`)}
+    ${field("标题", `<input id="title" placeholder="自由策略">`)}
+    ${field("概述", `<textarea id="ov"></textarea>`)}
+    <p class="muted" style="font-size:13px">有持仓后请每日记收盘价，全景才能算仓位。</p>
+    <p><button class="btn solid" id="ok">创建</button></p>`;
+  d.querySelector("#ok").onclick = () => {
+    const title = d.querySelector("#title").value.trim() || "自由策略";
+    const id = uid();
+    state.strategies.push({ id, type: "free", accountId: d.querySelector("#acc").value, title, status: "pending", direction: "long", overview: d.querySelector("#ov").value.trim(), entry: null, takeProfit: null, stopLoss: null, reasons: [], notes: [], fills: [], closePrice: null, closeKind: null, lastClose: null, lastCloseDate: null });
+    save(); d.close(); go("strategy", id);
+  };
+}
+function askMarkClose(id) {
+  const s = state.strategies.find((x) => x.id === id);
+  if (!s) return;
+  const fills = s.fills || [];
+  const lastPx = fills.length ? fills[fills.length - 1].price : "";
+  const defPx = s.lastClose != null ? s.lastClose : lastPx;
+  dlg(`<h2>记收盘价</h2>
+    ${field("日期", `<input id="date" type="date" value="${today()}">`)}
+    ${field("收盘价", `<input id="px" inputmode="decimal" value="${defPx != null && defPx !== "" ? defPx : ""}">`, "波段 / 自由有持仓时都要记，用来算持仓金额与全景仓位。")}
+    <p><button class="btn solid" id="ok">保存</button> <button class="btn" data-close>取消</button></p>`, (d) => {
+    d.querySelector("#ok").onclick = () => {
+      const day = d.querySelector("#date").value;
+      const px = Number(d.querySelector("#px").value);
+      if (!day || !(px > 0)) return toast("日期和收盘价都要填");
+      s.lastClose = px;
+      s.lastCloseDate = day;
+      save(); d.close(); draw();
+    };
+  });
+}
+function askRecord(accountId, date) {
+  const existing = state.records.find((r) => r.accountId === accountId && r.date === date);
+  const bench = existing && existing.benchmark != null ? String(Math.round(existing.benchmark * 1e6) / 1e4) : "";
+  const kinds = [["deposit", "入金"], ["withdraw", "出金"], ["interest", "逆回购利息"], ["otherIn", "其他流入"], ["otherOut", "其他流出"]];
+  dlg(`<h2>每日记录</h2>
+    ${field("日期", `<input id="date" type="date" value="${date}">`)}
+    ${field("资产余额", `<input id="bal" inputmode="decimal" value="${existing ? existing.balance : ""}">`)}
+    ${field("基准收益率（%）", `<input id="bench" inputmode="decimal" value="${bench}" placeholder="例如 0.35 或 -0.8">`, "填这一天基准涨跌幅。从第二天起画进收益曲线。")}
+    <div id="flows">${(existing?.flows || []).map((f) => flowRow(f, kinds)).join("")}</div>
+    <p><button class="btn" id="add-flow" type="button">添加非交易变动</button></p>
+    <p><button class="btn solid" id="ok">保存这一天</button> <button class="btn" data-close>取消</button></p>`, (d) => {
+    d.querySelector("#add-flow").onclick = () => { d.querySelector("#flows").insertAdjacentHTML("beforeend", flowRow({ id: uid(), kind: "deposit", amount: "", note: "" }, kinds)); };
+    d.querySelector("#ok").onclick = () => {
+      const day = d.querySelector("#date").value;
+      const balance = Number(d.querySelector("#bal").value);
+      if (!day || !Number.isFinite(balance) || balance < 0) return toast("日期和余额要填对");
+      const text = d.querySelector("#bench").value.trim();
+      let benchmark = null;
+      if (text !== "") { const n = Number(text); if (!Number.isFinite(n)) return toast("基准收益率要是数字"); benchmark = n / 100; }
+      const flows = [...d.querySelectorAll("[data-flow]")].map((row) => ({
+        id: uid(), kind: row.querySelector("select").value, amount: Number(row.querySelector("[data-amt]").value) || 0, note: row.querySelector("[data-note]").value.trim(),
+      })).filter((f) => f.amount > 0);
+      state.records = state.records.filter((r) => !(r.accountId === accountId && r.date === day));
+      state.records.push({ id: accountId + ":" + day, accountId, date: day, balance, flows, benchmark });
+      save(); d.close(); draw();
+    };
+  });
+}
+function flowRow(f, kinds) {
+  return `<div data-flow style="display:grid;grid-template-columns:8rem 6rem 1fr;gap:8px;margin-top:8px">
+    <select>${kinds.map(([k, n]) => `<option value="${k}" ${f.kind === k ? "selected" : ""}>${n}</option>`).join("")}</select>
+    <input data-amt inputmode="decimal" placeholder="金额" value="${f.amount || ""}">
+    <input data-note placeholder="备注" value="${esc(f.note)}">
+  </div>`;
+}
+function askFill(id) {
+  const s = state.strategies.find((x) => x.id === id);
+  const side0 = s.direction === "short" ? "sell" : "buy";
+  dlg(`<h2>记一笔成交</h2>
+    <p><button class="btn ${side0 === "buy" ? "buy-on" : "line"}" id="buy">买入</button> <button class="btn ${side0 === "sell" ? "sell-on" : "line"}" id="sell">卖出</button></p>
+    ${field("数量", `<input id="qty" inputmode="decimal">`)}
+    ${field("股价", `<input id="px" inputmode="decimal">`)}
+    <p id="preview" class="muted"></p>
+    <p><button class="btn solid" id="ok">保存这笔</button></p>`, (d) => {
+    let side = side0;
+    const paint = () => {
+      d.querySelector("#buy").className = "btn " + (side === "buy" ? "buy-on" : "line");
+      d.querySelector("#sell").className = "btn " + (side === "sell" ? "sell-on" : "line");
+    };
+    d.querySelector("#buy").onclick = () => { side = "buy"; paint(); preview(); };
+    d.querySelector("#sell").onclick = () => { side = "sell"; paint(); preview(); };
+    function preview() {
+      const qty = +d.querySelector("#qty").value, price = +d.querySelector("#px").value;
+      const box = d.querySelector("#preview");
+      if (!(qty > 0) || !(price > 0)) { box.textContent = "填完数量和股价，这里会算出新的持仓和开仓成本。"; return; }
+      const next = bookOf([...(s.fills || []), { side, qty, price }]);
+      box.textContent = `记完之后持仓 ${next.qty}` + (next.avg == null ? "，仓位已平完。" : `，开仓成本 ${next.avg.toFixed(4)}。`);
+    }
+    d.querySelector("#qty").oninput = preview; d.querySelector("#px").oninput = preview; preview();
+    d.querySelector("#ok").onclick = () => {
+      const qty = +d.querySelector("#qty").value, price = +d.querySelector("#px").value;
+      if (!(qty > 0) || !(price > 0)) return toast("数量和股价都要大于 0");
+      s.fills = s.fills || []; s.fills.push({ id: uid(), side, qty, price });
+      if (s.status !== "closed") s.status = "open";
+      save(); d.close(); draw();
+    };
+  });
+}
+function askClose(id, kind) {
+  const s = state.strategies.find((x) => x.id === id);
+  const book = bookOf(s.fills);
+  dlg(`<h2 class="${kind === "tp" ? "up" : "down"}">${kind === "tp" ? "止盈，全部平掉" : "止损，全部平掉"}</h2>
+    ${field("平仓价格", `<input id="px" inputmode="decimal" value="${s.closePrice ?? ""}">`, `按持仓 ${book.qty} 全部成交，不再拆笔。`)}
+    <p><button class="btn ${kind === "tp" ? "up" : "down"}" id="ok">保存</button></p>`, (d) => {
+    d.querySelector("#ok").onclick = () => {
+      const price = +d.querySelector("#px").value;
+      if (!(price > 0)) return toast("填一个大于 0 的价格");
+      s.status = "closed"; s.closePrice = price; s.closeKind = kind;
+      save(); d.close(); draw();
+    };
+  });
+}
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => go(b.dataset.view));
+document.getElementById("export").onclick = () => {
+  const blob = new Blob([JSON.stringify({ accounts: state.accounts, strategies: state.strategies, records: state.records }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "交易账本.json"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+};
+document.getElementById("import").onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.accounts)) throw new Error("bad");
+    state.accounts = data.accounts; state.strategies = data.strategies || []; state.records = data.records || [];
+    save(); draw();
+  } catch { toast("这个文件不是交易账本"); }
+};
+async function boot() {
+  if (useDb) {
+    const tag = document.createElement("span");
+    tag.className = "muted";
+    tag.style.fontSize = "13px";
+    tag.textContent = "本地备份";
+    document.querySelector("header").appendChild(tag);
+    try {
+      const res = await fetch("/api/ledger");
+      if (res.ok) state = normalize(await res.json());
+    } catch (e) {
+      console.error("ledger fetch failed", e);
+    }
+  }
+  // Entering Trading OS accounts always opens 全景 first
+  state.view = "home";
+  state.id = null;
+  try {
+    draw();
+  } catch (e) {
+    console.error("draw failed", e);
+    document.getElementById("app").innerHTML =
+      '<p class="muted">页面渲染失败</p><pre style="color:#ff5c5c;white-space:pre-wrap">' +
+      String(e && e.stack ? e.stack : e) +
+      "</pre>";
+  }
+}
+boot();
+
+</script>
+</body>
+</html>

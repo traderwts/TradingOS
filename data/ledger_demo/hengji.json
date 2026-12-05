@@ -1,0 +1,11 @@
+{
+  "id": 1,
+  "accounts": [
+    { "id": 1, "name": "示例账户", "broker": "demo", "currency": "CNY" }
+  ],
+  "strategies": [
+    { "id": 1, "name": "示例策略", "note": "公开演示用，可删除" }
+  ],
+  "records": [],
+  "view": {}
+}

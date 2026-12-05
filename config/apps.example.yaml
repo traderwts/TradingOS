@@ -1,0 +1,37 @@
+# 复制为 apps.yaml 后按本机路径修改。
+# 不要把 API Key、真实账本路径提交到公开仓库。
+
+# 行情终端（可选，Windows 嵌入）
+eastmoney: ""
+# grokbot: ""
+
+# 交易账本（原衡纪一类本地 JSON 账本；可先留空，用内置演示）
+ledger_root: "./data/ledger_demo"
+ledger_json: "./data/ledger_demo/hengji.json"
+ledger_url: "http://127.0.0.1:4174/"
+ledger_ui_port: 4174
+ledger_port: 4173
+
+# MARKET · 网页行情（默认 TradingView；也可接本地 OpenStock）
+tradingview_url: "https://www.tradingview.com/"
+# openstock_url: "http://127.0.0.1:3000/terminal?symbol=600519.SS"
+# openstock_root: ""
+# openstock_port: 3000
+
+# 指标看板：注册本地 HTML；没有就留空列表
+# quant_python / data_python 指向你的 Python
+quant_python: "python"
+data_python: "python"
+# indicator_projects:
+#   - id: sample_board
+#     name: 示例看板
+#     description: 本地 HTML
+#     path: "./data/boards/sample.html"
+#     kind: html
+indicator_projects: []
+
+# 基本面资料目录 + DeepSeek（可选）
+fundamentals_root: "./data/fundamentals"
+# deepseek_api_key: ""
+# deepseek_api_base: "https://api.deepseek.com"
+# deepseek_model: "deepseek-chat"

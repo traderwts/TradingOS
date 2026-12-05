@@ -1,0 +1,31 @@
+.env
+.env.*
+*.pyc
+__pycache__/
+.venv/
+venv/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# personal runtime
+config/apps.yaml
+config/settings.json
+config/apps.local.yaml
+data/journal/
+data/exports/
+data/fundamentals/
+data/openstock/
+data/*.db
+data/*.sqlite
+
+# never publish keys
+**/apps.yaml
+!config/apps.example.yaml
+
+# optional local pets (not in public tree)
+assets/mascots/**
+!assets/mascots/README.md
+

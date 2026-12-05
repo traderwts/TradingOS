@@ -1,0 +1,7 @@
+PyQt5>=5.15
+PyQtWebEngine>=5.15
+PyYAML>=6.0
+pywin32>=306
+numpy>=1.24
+opencv-python>=4.8
+rapidocr-onnxruntime>=1.3
